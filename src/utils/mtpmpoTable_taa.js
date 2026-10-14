@@ -69,6 +69,19 @@ function protoCountExists(headers, proto, count) {
   });
 }
 
+/** proto+count+connector 這個組合，在價目表表頭裡是否真的存在對應欄位 */
+function protoCountConnExists(headers, proto, count, conn) {
+  return headers.some((h) => {
+    const [h1, h2, h3 = ""] = h.split("/");
+    return h1 === proto && h2 === count && h3.split(",").includes(conn);
+  });
+}
+
+// SKU 開頭 MTP/MPO 後緊接 "AA" 代表兩端接頭皆為 APC（例如 MPOAAG...，G 為綠色接頭）。
+// 價目表把 APC 版本的 FFB 另列為 FFBA，但 SKU 本身只寫 FFB，需在解析時換成 APC 版本。
+const APC_SKU_PATTERN = /^(MTP|MPO)AA/;
+const APC_CONNECTOR_MAP = { FFB: "FFBA" };
+
 /**
  * 用動態 meta 解析 baseSku（長度優先；支援 ZH）
  *
@@ -97,7 +110,13 @@ function parseSkuDynamic(baseSku = "", meta, headers = []) {
     null;
 
   const rawConn = pick(meta.connectors, upper) ?? null;
-  const conn = normalizeConnector(rawConn, meta);
+  let conn = normalizeConnector(rawConn, meta);
+
+  // 兩端 APC：改用 APC 版本的 connector，但僅在價目表真的有該欄位時才換，否則維持原欄位
+  const apcConn = APC_SKU_PATTERN.test(upper) ? APC_CONNECTOR_MAP[conn] : null;
+  if (apcConn && protoCountConnExists(headers, proto, count, apcConn)) {
+    conn = apcConn;
+  }
 
   // ✅ 加入 ZH：SKU 若含 ZH，就去匹配含 ZH 的價格欄（例如 "NR,ZH"）
   let polish = null;
