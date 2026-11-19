@@ -24,8 +24,15 @@ const shiptypeRank = (value) =>
 const EDITABLE_SHIPTYPE = 'Trans';
 const isEditableItem = (item) => item?.shiptype === EDITABLE_SHIPTYPE;
 
-// ECOUNT 庫存量（null／未提供 視為缺貨，顯示為 0）
+// ECOUNT 庫存量（null／未提供 視為缺貨，計算時當 0）
 const getEcountQty = (item) => Number(item?.ecount_qty) || 0;
+
+// 後端有回傳 ECOUNT 數量（含 0）；null 代表 SKU 對不上或 ECOUNT 查詢失敗
+const hasEcountQty = (item) => item?.ecount_qty !== null && item?.ecount_qty !== undefined;
+
+// 顯示用：查無資料顯示「—」，與真正的 0 區分
+const ecountLabel = (item) =>
+  hasEcountQty(item) ? getEcountQty(item).toLocaleString() : '—';
 
 // 寄倉商品由 PChome 倉庫出貨，庫存量不受 ECOUNT 庫存量限制
 const CONSIGN_SHIPTYPE = 'Consign';
@@ -49,6 +56,8 @@ export default function PchomeInventory() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [items, setItems] = useState([]);
+  // 後端回報的 ECOUNT 讀取狀態（'ok' 或錯誤說明；舊版後端沒有此欄位時為 null）
+  const [ecountStatus, setEcountStatus] = useState(null);
   const [overlayHeight, setOverlayHeight] = useState(0);
 
   // 搜尋 / 排序 / 分頁
@@ -77,6 +86,7 @@ export default function PchomeInventory() {
         credentials: 'omit',
       });
       setItems(Array.isArray(res?.items) ? res.items : []);
+      setEcountStatus(res?.ecount_status ?? null);
       // 重新載入資料後，清掉尚未送出的編輯狀態，避免對應到舊資料
       setEdits({});
       setEditingId(null);
@@ -84,6 +94,7 @@ export default function PchomeInventory() {
     } catch (err) {
       console.error(err);
       setItems([]);
+      setEcountStatus(null);
       setError('資料載入失敗，請稍後再試。');
     } finally {
       setLoading(false);
@@ -130,7 +141,9 @@ export default function PchomeInventory() {
     const ecountOutOfStock = items.filter((it) => getEcountQty(it) <= 0).length;
     // 庫存量大於 ECOUNT 庫存量 → 待修改
     const needsFix = items.filter((it) => isOverEcount(it, it.qty)).length;
-    return { totalItems, outOfStock, ecountOutOfStock, needsFix };
+    // 查無 ECOUNT 數量（顯示「—」）的品項
+    const ecountMissing = items.filter((it) => !hasEcountQty(it)).length;
+    return { totalItems, outOfStock, ecountOutOfStock, needsFix, ecountMissing };
   }, [items]);
 
   // 出貨方式選項（依資料動態產生，並依自訂順序排序）
@@ -258,7 +271,11 @@ export default function PchomeInventory() {
     }
     const ecount = getEcountQty(item);
     if (isOverEcount(item, nextQty)) {
-      alert(`庫存量不可大於 ECOUNT 庫存量（${ecount}），請修改庫存量。`);
+      alert(
+        hasEcountQty(item)
+          ? `庫存量不可大於 ECOUNT 庫存量（${ecount}），請修改庫存量。`
+          : '查無此商品的 ECOUNT 庫存量（視為 0），無法設定大於 0 的庫存量。'
+      );
       return;
     }
     setEdits((prev) => {
@@ -434,6 +451,19 @@ export default function PchomeInventory() {
         </div>
       )}
 
+      {/* ECOUNT 讀取狀態：讀取失敗，或部分品項查無對應 SKU */}
+      {!loading && ecountStatus && ecountStatus !== 'ok' && (
+        <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
+          ⚠️ ECOUNT 庫存讀取異常，「ECOUNT庫存量」欄位目前無法使用（顯示「—」）：
+          <span className="ml-1 font-mono text-xs break-all">{ecountStatus}</span>
+        </div>
+      )}
+      {!loading && ecountStatus === 'ok' && kpi.ecountMissing > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          有 {kpi.ecountMissing.toLocaleString()} 筆商品在 ECOUNT 查無對應 SKU（顯示「—」），庫存量上限以 0 計算。
+        </div>
+      )}
+
       {/* 操作說明 */}
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
         ℹ️ 僅「轉單」商品可修改庫存，且庫存量不可大於 ECOUNT 庫存量。變更會先累積，按「送出修改」後才會一次寫回 PChome。
@@ -546,9 +576,18 @@ export default function PchomeInventory() {
                     <td className="px-6 py-3 text-slate-700">{it.name}</td>
                     <td className="px-6 py-3 text-slate-600">{shiptypeLabel(it.shiptype)}</td>
                     <td className="px-6 py-3 text-right font-mono text-slate-600">
-                      <span className={ecount <= 0 ? 'text-orange-600 font-semibold' : ''}>
-                        {ecount.toLocaleString()}
-                      </span>
+                      {hasEcountQty(it) ? (
+                        <span className={ecount <= 0 ? 'text-orange-600 font-semibold' : ''}>
+                          {ecountLabel(it)}
+                        </span>
+                      ) : (
+                        <span
+                          title="查無 ECOUNT 庫存（SKU 未對應或 ECOUNT 讀取失敗）"
+                          className="text-slate-400 cursor-help"
+                        >
+                          {ecountLabel(it)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-3 text-right font-semibold">
                       {isEditing ? (
@@ -582,7 +621,11 @@ export default function PchomeInventory() {
 
                       {overEcount && (
                         <span
-                          title={`超過 ECOUNT 庫存量（${ecount}），請修改庫存量`}
+                          title={
+                            hasEcountQty(it)
+                              ? `超過 ECOUNT 庫存量（${ecount}），請修改庫存量`
+                              : '查無 ECOUNT 庫存量（視為 0），請修改庫存量'
+                          }
                           className="ml-1.5 text-red-600 cursor-help select-none"
                         >
                           ⚠
