@@ -27,6 +27,8 @@ const OperationLogs = lazy(() => import("./pages/OperationLogs"));
 const AmazonDashboard = lazy(() => import("./pages/amazon/Dashboard"));
 const AmazonUpload = lazy(() => import("./pages/amazon/Upload"));
 const PchomeInventory = lazy(() => import("./pages/pchome/Inventory"));
+const ShopeeInventory = lazy(() => import("./pages/shopee/Inventory"));
+const ShopeeMapping = lazy(() => import("./pages/shopee/Mapping"));
 const Tools = lazy(() => import("./pages/tools/Tools"));
 const ShopifyPrice = lazy(() => import("./pages/tools/ShopifyPrice"));
 const LoginPage = lazy(() => import("./pages/Login"));
@@ -90,6 +92,8 @@ export const route = createBrowserRouter(
             { path: "amazon/dashboard", element: withSuspense(AmazonDashboard) },
             { path: "amazon/upload", element: withSuspense(AmazonUpload) },
             { path: "pchome/inventory", element: withSuspense(PchomeInventory) },
+            { path: "shopee/inventory", element: withSuspense(ShopeeInventory) },
+            { path: "shopee/mapping", element: withSuspense(ShopeeMapping) },
             { path: "tools", element: withSuspense(Tools) },
             { path: "shopify_price", element: withSuspense(ShopifyPrice) },
           ],
