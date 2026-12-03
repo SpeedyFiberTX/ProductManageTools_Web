@@ -276,8 +276,13 @@ export default function ShopeeInventory() {
           </div>
         </div>
         <p className="text-xs text-slate-500">
-          只有「商品名稱含『現貨』且規格名稱不含『預購』」的規格會同步庫存（可在 SKU 對應管理人工切換）。庫存來源預設為 ECOUNT，可在 SKU 對應管理逐筆改為與 PChome 商品可賣量同步。不同步、未對應、來源查無的規格會保留蝦皮原本的庫存，不會被改成 0。
-          表單中的新規格會在上傳時自動加入對應表。
+          1.只有「商品名稱含『現貨』且規格名稱不含『預購』」的規格會同步庫存（可在 SKU 對應管理人工切換）。
+        </p>
+        <p className="text-xs text-slate-500">
+          2.庫存來源預設為 ECOUNT，可在 SKU 對應管理逐筆改為與 PChome 商品可賣量同步。不同步、未對應、來源查無的規格會保留蝦皮原本的庫存，不會被改成 0。
+        </p>
+        <p className="text-xs text-slate-500">
+          3.表單中的新規格會在上傳時自動加入對應表。
         </p>
       </div>
 
